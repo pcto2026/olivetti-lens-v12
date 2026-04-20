@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Olivetti Real Workspace Analyzer</title>
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000; font-family: -apple-system, sans-serif; color: white; }
+        
+        video, canvas#capture { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+        canvas#capture { z-index: 2; display: none; }
+
+        /* MIRINO */
+        .scanner-box {
+            position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%);
+            width: 180px; height: 120px; border: 1.5px solid rgba(255,255,255,0.4); border-radius: 20px;
+            z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: 0 0 0 1000px rgba(0,0,0,0.25);
+        }
+        .scanner-text { font-weight: bold; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 5px; }
+        
+        /* PALLINI BIANCHI DI ANALISI */
+        .info-dot {
+            position: absolute; width: 30px; height: 30px; background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%; z-index: 20; display: none; cursor: pointer;
+            box-shadow: 0 0 15px rgba(255,255,255,0.5); animation: pulse 1.5s infinite;
+            display: flex; align-items: center; justify-content: center; color: black; font-weight: bold;
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+        /* PANNELLO ULTRA TRASPARENTE */
+        .glass-panel {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 35%;
+            background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border-top-left-radius: 40px; border-top-right-radius: 40px;
+            z-index: 10; padding: 15px 25px; text-align: center;
+        }
+
+        .title { font-size: 12px; font-weight: 800; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 2px; }
+
+        /* GAUGE E LANCETTA */
+        .gauge-box { position: relative; width: 130px; height: 65px; margin: 0 auto 5px; overflow: hidden; }
+        .gauge-img { 
+            width: 130px; height: 130px; border-radius: 50%; 
+            background: conic-gradient(from -90deg, #ff3b30 0%, #ffcc00 25%, #4cd964 50%, #eee 50%);
+            mask: radial-gradient(circle, transparent 58%, black 59%); -webkit-mask: radial-gradient(circle, transparent 58%, black 59%);
+        }
+        .needle {
+            position: absolute; bottom: 0; left: 50%; width: 2px; height: 58px;
+            background: #000; transform-origin: bottom center; transform: rotate(-90deg);
+            transition: transform 3s cubic-bezier(0.1, 0.5, 0.1, 1); z-index: 11;
+        }
+
+        /* STATS */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin-top: 10px; }
+        .stat-label { font-size: 8px; font-weight: 800; opacity: 0.8; text-transform: uppercase; }
+        .bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.2); border-radius: 10px; margin-top: 3px; }
+        .bar-fill { height: 100%; width: 0%; border-radius: 10px; transition: width 2s ease; }
+
+        button { 
+            width: 100%; padding: 12px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.4); 
+            background: rgba(255,255,255,0.15); color: white; font-weight: 800; font-size: 12px; margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <video id="v" autoplay playsinline muted></video>
+    <canvas id="capture"></canvas>
+    <canvas id="calc" style="display:none;"></canvas>
+
+    <div id="dot-light" class="info-dot" style="top:20%; left:20%;" onclick="alert('Luce Insufficiente: Olivetti sosteneva che la luce naturale è un diritto. Apri le tende o aggiungi una lampada a spettro solare.')">?</div>
+    <div id="dot-nature" class="info-dot" style="top:40%; left:75%;" onclick="alert('Mancanza di Biofilia: L\'assenza di verde riduce la qualità dell\'aria e il benessere psichico. Aggiungi una pianta vera.')">?</div>
+    <div id="dot-chaos" class="info-dot" style="top:25%; left:60%;" onclick="alert('Disordine Visivo: Il caos negli oggetti genera stress cognitivo. Applica la pulizia delle forme tipica del design Olivetti.')">?</div>
+
+    <div id="mirino" class="scanner-box"><div class="scanner-text">Analisi Olivetti</div></div>
+
+    <div class="glass-panel">
+        <div class="title">Modello Olivetti</div>
+        <div class="gauge-box"><div class="gauge-img"></div><div id="needle" class="needle"></div></div>
+        <div id="rating" style="font-size: 11px; font-weight: 900; margin-bottom: 5px; color:#ffcc00">READY TO SCAN</div>
+
+        <div class="stats-grid">
+            <div class="stat-item"><div class="stat-label">Luce e Benessere</div><div class="bar-bg"><div id="b1" class="bar-fill" style="background:#ffcc00;"></div></div></div>
+            <div class="stat-item"><div class="stat-label">Biofilia (Natura)</div><div class="bar-bg"><div id="b2" class="bar-fill" style="background:#4cd964;"></div></div></div>
+            <div class="stat-item"><div class="stat-label">Ordine Formale</div><div class="bar-bg"><div id="b3" class="bar-fill" style="background:#007aff;"></div></div></div>
+            <div class="stat-item"><div class="stat-label">Umanizzazione</div><div class="bar-bg"><div id="b4" class="bar-fill" style="background:#ff3b30;"></div></div></div>
+        </div>
+        <button id="btn" onclick="runAnalysis()">SCANSIONA AMBIENTE</button>
+    </div>
+
+    <script>
+        const v = document.getElementById('v');
+        const cap = document.getElementById('capture');
+        const calc = document.getElementById('calc');
+
+        async function init() {
+            const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            v.srcObject = s;
+        }
+
+        function runAnalysis() {
+            const ctx = calc.getContext('2d');
+            calc.width = 100; calc.height = 100;
+            ctx.drawImage(v, 0, 0, 100, 100);
+            const data = ctx.getImageData(0, 0, 100, 100).data;
+
+            let r=0, g=0, b=0, lum=0, chaos=0;
+            for(let i=0; i<data.length; i+=4) {
+                lum += (data[i]+data[i+1]+data[i+2])/3;
+                g += data[i+1]; r += data[i];
+                if(Math.abs(data[i] - data[i+4]) > 30) chaos++; // Rileva bordi/disordine
+            }
+
+            // --- CALCOLI REALI ---
+            const lightScore = Math.min((lum/10000) * 1.5, 100);
+            const natureScore = Math.min((g/(r+1)) * 40, 100);
+            const orderScore = Math.max(100 - (chaos/50), 0);
+            const humanScore = (lightScore + natureScore + orderScore) / 3;
+            const final = Math.round(humanScore);
+
+            setTimeout(() => {
+                // Freeze Video
+                cap.width = v.videoWidth; cap.height = v.videoHeight;
+                cap.getContext('2d').drawImage(v, 0, 0, cap.width, cap.height);
+                cap.style.display = 'block'; v.pause();
+
+                // Needle e Barre
+                document.getElementById('needle').style.transform = `rotate(${-90 + (final * 1.8)}deg)`;
+                updateBar('b1', lightScore); updateBar('b2', natureScore);
+                updateBar('b3', orderScore); updateBar('b4', humanScore);
+
+                // LOGICA PALLINI BIANCHI (Appaiono solo se c'è un problema reale)
+                if(lightScore < 45) document.getElementById('dot-light').style.display = 'flex';
+                if(natureScore < 30) document.getElementById('dot-nature').style.display = 'flex';
+                if(orderScore < 50) document.getElementById('dot-chaos').style.display = 'flex';
+
+                document.getElementById('rating').innerText = final > 60 ? "MODELLO RISPETTATO" : "MIGLIORAMENTO NECESSARIO";
+                document.getElementById('rating').style.color = final > 60 ? "#4cd964" : "#ff3b30";
+                document.getElementById('mirino').style.display = 'none';
+                document.getElementById('btn').innerText = "REPORT GENERATO";
+            }, 2500);
+        }
+
+        function updateBar(id, val) { document.getElementById(id).style.width = val + "%"; }
+        window.onload = init;
+    </script>
+</body>
+</html>
